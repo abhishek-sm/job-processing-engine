@@ -19,6 +19,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -29,7 +30,7 @@ import java.util.UUID;
 
 /**
  * A unit of asynchronous work submitted by a tenant. Mapped to the {@code jobs} table
- * created by {@code V1__create_jobs_table.sql}; column names, types and defaults here must
+ * created by {@code V1__create_jobs_table.sql} and extended by later migrations; column names, types and defaults here must
  * stay in sync with the migrations ({@code ddl-auto=validate} checks this at startup).
  *
  * <p>All timestamps are {@link Instant}s stored as {@code TIMESTAMPTZ} (UTC).
@@ -64,6 +65,14 @@ public class Job {
     @Enumerated(EnumType.STRING)
     @Column(name = "job_status", nullable = false, length = 20)
     private JobStatus jobStatus = JobStatus.PENDING;
+
+    /**
+     * Immutable submission order, assigned on insert by the {@code jobs_submission_seq} database
+     * sequence (V2). Jobs of one tenant run strictly in ascending order of this value.
+     */
+    @Generated
+    @Column(name = "submission_seq", nullable = false, insertable = false, updatable = false)
+    private Long submissionSeq;
 
     /** Selects the executor that handles the job. */
     @NotNull
@@ -150,8 +159,8 @@ public class Job {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    // Lifecycle callbacks only fire for JPA-managed writes. Native/bulk SQL updates
-    // (e.g. future job claiming) must set updated_at themselves.
+    // Lifecycle callbacks only fire for JPA-managed writes. The engine's conditional SQL updates
+    // (repository.JobLifecycleRepository) set updated_at themselves.
     @PrePersist
     void onCreate() {
         Instant now = now();

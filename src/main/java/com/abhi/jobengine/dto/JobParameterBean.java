@@ -62,13 +62,17 @@ public class JobParameterBean implements Serializable {
     /** Payload field name and accessor for each job type. */
     private static final Map<JobType, Slot> SLOTS = new EnumMap<>(Map.of(
             JobType.GENERATE_REPORT,
-            new Slot("generateReportParameters", JobParameterBean::getGenerateReportParameters),
+            new Slot("generateReportParameters", GenerateReportParameters.class,
+                    JobParameterBean::getGenerateReportParameters),
             JobType.UPDATE_CUSTOMERS,
-            new Slot("updateCustomersParameters", JobParameterBean::getUpdateCustomersParameters),
+            new Slot("updateCustomersParameters", UpdateCustomersParameters.class,
+                    JobParameterBean::getUpdateCustomersParameters),
             JobType.RECONCILE_TRANSACTIONS,
-            new Slot("reconcileTransactionsParameters", JobParameterBean::getReconcileTransactionsParameters),
+            new Slot("reconcileTransactionsParameters", ReconcileTransactionsParameters.class,
+                    JobParameterBean::getReconcileTransactionsParameters),
             JobType.AGGREGATE_DAILY_METRICS,
-            new Slot("aggregateDailyMetricsParameters", JobParameterBean::getAggregateDailyMetricsParameters)));
+            new Slot("aggregateDailyMetricsParameters", AggregateDailyMetricsParameters.class,
+                    JobParameterBean::getAggregateDailyMetricsParameters)));
 
     /** Parameters for {@link JobType#GENERATE_REPORT}. */
     @Valid
@@ -112,12 +116,21 @@ public class JobParameterBean implements Serializable {
         return slot == null ? null : slot.fieldName();
     }
 
+    /**
+     * Class of the parameter object for the given job type, for example
+     * {@link GenerateReportParameters}, or {@code null} for a type with no parameter class.
+     */
+    public static Class<?> parameterTypeFor(JobType jobType) {
+        Slot slot = SLOTS.get(jobType);
+        return slot == null ? null : slot.type();
+    }
+
     /** Whether {@code start <= end}; open ranges are left to {@code @NotNull}. */
     private static boolean isOrderedRange(LocalDate start, LocalDate end) {
         return start == null || end == null || !end.isBefore(start);
     }
 
-    private record Slot(String fieldName, Function<JobParameterBean, Object> accessor) {
+    private record Slot(String fieldName, Class<?> type, Function<JobParameterBean, Object> accessor) {
     }
 
     /** Parameters for {@link JobType#GENERATE_REPORT}. */
