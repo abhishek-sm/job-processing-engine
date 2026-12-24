@@ -1,5 +1,6 @@
 package com.abhi.jobengine.service;
 
+import com.abhi.jobengine.config.JobEngineProperties;
 import com.abhi.jobengine.domain.Job;
 import com.abhi.jobengine.domain.JobStatus;
 import com.abhi.jobengine.domain.JobType;
@@ -14,7 +15,6 @@ import com.abhi.jobengine.exception.JobNotFoundException;
 import com.abhi.jobengine.exception.JobStateConflictException;
 import com.abhi.jobengine.repository.JobRepository;
 import com.abhi.jobengine.repository.JobSpecifications;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -57,12 +57,10 @@ public class JobService {
     private final JobMapper jobMapper;
     private final int defaultMaxAttempts;
 
-    public JobService(JobRepository jobRepository, JobMapper jobMapper,
-                      @Value("${job-engine.default-max-attempts:" + Job.DEFAULT_MAX_ATTEMPTS + "}")
-                      int defaultMaxAttempts) {
+    public JobService(JobRepository jobRepository, JobMapper jobMapper, JobEngineProperties properties) {
         this.jobRepository = jobRepository;
         this.jobMapper = jobMapper;
-        this.defaultMaxAttempts = defaultMaxAttempts;
+        this.defaultMaxAttempts = properties.getDefaultMaxAttempts();
     }
 
     /**
@@ -113,9 +111,10 @@ public class JobService {
                     + "; only jobs in " + EDITABLE_STATUSES + " can be updated");
         }
         validatePayload(job.getJobType(), request.getPayload());
-        if (request.getMaxAttempts() != null && request.getMaxAttempts() < job.getAttemptCount()) {
+        // A waiting job needs at least one attempt left, or it would block its tenant.
+        if (request.getMaxAttempts() != null && request.getMaxAttempts() <= job.getAttemptCount()) {
             throw new InvalidJobRequestException("maxAttempts (" + request.getMaxAttempts()
-                    + ") must not be less than the attempts already made (" + job.getAttemptCount() + ")");
+                    + ") must be greater than the attempts already made (" + job.getAttemptCount() + ")");
         }
 
         job.setPayload(jobMapper.toPayloadMap(request.getPayload()));
